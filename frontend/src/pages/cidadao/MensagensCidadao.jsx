@@ -1,0 +1,3 @@
+import { ArrowLeft } from 'lucide-react'
+import ChatAtendimentos from '@/components/atendimento/ChatAtendimentos'
+export default function MensagensCidadao({ solicitacaoInicialId, onVoltar }) { return <><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-teal">Comunicação</p><h2 className="font-fraunces text-[32px] text-navy">Mensagens</h2><p className="text-sm text-gray-500">Converse com o advogado vinculado ao atendimento.</p></div><button type="button" onClick={onVoltar} className="btn-outline inline-flex items-center gap-2 px-4 py-2"><ArrowLeft size={16}/> Voltar</button></div><ChatAtendimentos solicitacaoInicialId={solicitacaoInicialId}/></> }

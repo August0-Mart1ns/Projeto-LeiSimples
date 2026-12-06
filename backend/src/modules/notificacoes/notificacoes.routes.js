@@ -1,0 +1,13 @@
+const {Router}=require('express')
+const {authenticate}=require('../../middlewares/auth')
+const validate=require('../../middlewares/validate')
+const asyncHandler=require('../../utils/asyncHandler')
+const schemas=require('./notificacoes.schemas')
+const controller=require('./notificacoes.controller')
+const router=Router()
+router.use(authenticate)
+router.get('/',validate({query:schemas.listQuery}),asyncHandler(controller.list))
+router.get('/nao-lidas',asyncHandler(controller.count))
+router.patch('/ler-todas',asyncHandler(controller.all))
+router.patch('/:id/lida',validate({params:schemas.idParam}),asyncHandler(controller.read))
+module.exports=router

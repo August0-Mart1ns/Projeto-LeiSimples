@@ -1,0 +1,12 @@
+const {Router}=require('express')
+const {authenticate,authorize}=require('../../middlewares/auth')
+const asyncHandler=require('../../utils/asyncHandler')
+const validate=require('../../middlewares/validate')
+const schemas=require('./documentos.schemas')
+const controller=require('./documentos.controller')
+const router=Router()
+router.use(authenticate,authorize('cidadao','advogado'))
+router.get('/:id/eventos',validate({params:schemas.idParam}),asyncHandler(controller.eventos))
+router.get('/:id/arquivo',validate({params:schemas.idParam}),asyncHandler(controller.arquivo))
+router.patch('/:id/revisao',validate({params:schemas.idParam,body:schemas.revisarBody}),asyncHandler(controller.revisar))
+module.exports=router
