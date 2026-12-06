@@ -6,7 +6,13 @@ const idParam = z.object({
 
 const verifyAdvogadoBody = z.object({
   status: z.enum(['aprovado', 'rejeitado']),
-  motivo: z.string().optional().nullable()
+  motivo: z.string().max(1000).optional().nullable(),
+  verificacoes: z.object({
+    nome_cna: z.boolean(),
+    inscricao_cna: z.boolean(),
+    situacao_regular: z.boolean(),
+    confirmadv: z.boolean()
+  })
 })
 
 const removerCasoBody = z.object({

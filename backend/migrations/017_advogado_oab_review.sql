@@ -1,0 +1,5 @@
+ALTER TABLE advogados
+  ADD COLUMN IF NOT EXISTS verificacoes_oab JSONB NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS motivo_verificacao TEXT,
+  ADD COLUMN IF NOT EXISTS verificado_em TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS verificado_por UUID REFERENCES usuarios(id) ON DELETE SET NULL;

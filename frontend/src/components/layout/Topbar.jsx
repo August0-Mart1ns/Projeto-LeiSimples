@@ -30,6 +30,7 @@ export default function Topbar({ tipo = 'publico' }) {
         <span className="font-fraunces text-2xl font-semibold text-white">
           Lei<span className="text-teal-light">Simples</span>
         </span>
+        <span className="text-[10px] leading-tight text-white/55">Tecnologia a favor dos seus direitos</span>
       </button>
 
       <nav aria-label="Navegação principal" className="flex flex-wrap items-center gap-3 sm:gap-4 lg:gap-8">

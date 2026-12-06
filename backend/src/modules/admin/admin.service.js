@@ -4,7 +4,9 @@ const ApiError = require('../../utils/ApiError')
 async function listUsuarios() {
   const { rows } = await query(
     `SELECT u.id, u.nome, u.email, u.tipo, u.telefone, u.cidade, u.criado_em,
-            a.numero_oab, a.estado_oab, a.verificado, a.status_verificacao
+            a.numero_oab, a.estado_oab, a.verificado, a.status_verificacao,
+            a.areas_atuacao, a.bio, a.verificacoes_oab, a.motivo_verificacao,
+            a.verificado_em, a.verificado_por
      FROM usuarios u
      LEFT JOIN advogados a ON a.id = u.id
      ORDER BY u.criado_em DESC`
@@ -13,14 +15,23 @@ async function listUsuarios() {
   return rows
 }
 
-async function verificarAdvogado(id, payload) {
+async function verificarAdvogado(id, payload, adminId) {
+  const verificacoes = payload.verificacoes || {}
+  if (payload.status === 'aprovado' && Object.values(verificacoes).some((value) => value !== true)) {
+    throw new ApiError(400, 'Confirme os quatro itens da conferência antes de aprovar.')
+  }
+  if (payload.status === 'rejeitado' && (payload.motivo || '').trim().length < 5) {
+    throw new ApiError(400, 'Informe o motivo da rejeição com pelo menos cinco caracteres.')
+  }
   const verificado = payload.status === 'aprovado'
   const { rows } = await query(
     `UPDATE advogados
-     SET status_verificacao = $1, verificado = $2
-     WHERE id = $3
+     SET status_verificacao = $1, verificado = $2,
+         verificacoes_oab = $3, motivo_verificacao = $4,
+         verificado_por = $5, verificado_em = NOW()
+     WHERE id = $6
      RETURNING *`,
-    [payload.status, verificado, id]
+    [payload.status, verificado, JSON.stringify(verificacoes), payload.motivo?.trim() || null, adminId, id]
   )
 
   if (!rows[0]) throw new ApiError(404, 'Advogado não encontrado.')

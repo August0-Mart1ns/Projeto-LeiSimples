@@ -6,7 +6,7 @@ async function usuarios(req, res) {
 }
 
 async function verificarAdvogado(req, res) {
-  const advogado = await service.verificarAdvogado(req.validated.params.id, req.validated.body)
+  const advogado = await service.verificarAdvogado(req.validated.params.id, req.validated.body, req.user.id)
   res.json({ advogado })
 }
 

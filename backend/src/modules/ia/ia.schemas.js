@@ -7,7 +7,8 @@ const idParam = z.object({
 const analisarBody = z.object({
   descricao: z.string().min(10),
   renda_aproximada: z.string().optional().nullable(),
-  caso_id: z.string().uuid().optional().nullable()
+  caso_id: z.string().uuid().optional().nullable(),
+  area_direito: z.enum(['bancario', 'consumidor', 'trabalhista', 'inquilino', 'familia', 'idoso']).optional().nullable()
 })
 
 const analisarContratoBody = z.object({

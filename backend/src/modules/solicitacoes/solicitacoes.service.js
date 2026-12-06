@@ -103,7 +103,8 @@ async function create(casoId, cidadaoId, payload) {
     `SELECT u.id
      FROM usuarios u
      INNER JOIN advogados a ON a.id = u.id
-     WHERE u.id = $1 AND u.tipo = 'advogado' AND a.verificado = TRUE`,
+     WHERE u.id = $1 AND u.tipo = 'advogado'
+       AND (a.verificado = TRUE OR a.status_verificacao = 'demonstracao')`,
     [payload.advogado_id]
   )
   if (!advogadoResult.rows[0]) throw new ApiError(404, 'Advogado verificado não encontrado.')

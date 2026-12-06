@@ -1,125 +1,168 @@
 # LeiSimples
 
-Projeto completo da plataforma LeiSimples, separado por aplicação. Cada parte tem suas próprias dependências, scripts e lockfile.
+Plataforma web que organiza problemas jurídicos e conecta cidadãos a advogados. O sistema oferece triagem inicial, acompanhamento de casos, solicitações de atendimento e troca de documentos.
 
-## Estrutura
+> A triagem por IA é informativa e preliminar. Ela não substitui a análise ou a orientação de um advogado.
+
+## Funcionalidades
+
+- Cadastro e acesso para cidadãos, advogados e administradores.
+- Triagem por área do direito e conversa guiada.
+- Criação e acompanhamento de casos.
+- Consulta a perfis de advogados e solicitação de atendimento.
+- Mensagens e notificações sobre os atendimentos.
+- Solicitação, envio e revisão de documentos.
+- Painel administrativo para usuários, casos, artigos e verificação de advogados.
+
+## Tecnologias
+
+- **Frontend:** React, Vite, Tailwind CSS, React Router e Axios.
+- **API:** Node.js, Express, PostgreSQL e Zod.
+- **Serviço de IA:** Python, Flask e scikit-learn.
+- **Ambiente local:** Docker Compose.
+
+## Estrutura do projeto
 
 ```text
-backend/      API Node.js + Express + PostgreSQL
-frontend/     Web React + Vite + TailwindCSS
-ia-service/   Microsserviço Python + Flask + OpenRouter/OpenAI SDK
-mobile/       App Expo + React Native
+backend/       API, migrations, seeds e testes
+frontend/      Aplicação web
+ia-service/    Serviço de classificação e orientação inicial
+scripts/       Scripts auxiliares
+docker-compose.yml
 ```
 
-## Como rodar localmente
+## Requisitos
 
-1. Copie os arquivos de ambiente:
+- Node.js 18 ou superior
+- npm
+- Docker Desktop e Docker Compose
+- Python 3.11 ou superior, para executar o serviço de IA fora do Docker
 
-```bash
-copy backend\.env.example backend\.env
-copy frontend\.env.example frontend\.env
-copy mobile\.env.example mobile\.env
-copy ia-service\.env.example ia-service\.env
+## Como executar localmente
+
+### 1. Configurar os arquivos de ambiente
+
+No PowerShell, a partir da raiz do projeto:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+Copy-Item ia-service/.env.example ia-service/.env
 ```
 
-2. Suba o banco PostgreSQL:
+Confira se o `DATABASE_URL` em `backend/.env` aponta para o banco local:
 
-```bash
-docker compose up -d postgres
+```env
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/leisimples
 ```
 
-> O Docker Desktop precisa estar aberto para esse comando funcionar no Windows.
+O endereço padrão da API para o frontend é:
 
-3. Instale as dependências de cada app:
+```env
+VITE_API_URL=http://localhost:3001/api
+```
 
-```bash
+### 2. Iniciar o banco de dados e o serviço de IA
+
+```powershell
+docker compose up -d --build postgres ai-service
+```
+
+### 3. Instalar as dependências e preparar o banco
+
+```powershell
 npm install --prefix backend
+npm --prefix backend run db:migrate
+npm --prefix backend run db:seed
+```
+
+O seed insere contas e dados de teste. Execute-o somente em um banco local ou de desenvolvimento.
+
+### 4. Iniciar a API
+
+```powershell
+docker compose up -d --build api
+```
+
+### 5. Iniciar o frontend
+
+Em outro terminal:
+
+```powershell
 npm install --prefix frontend
-npm install --prefix mobile
+npm --prefix frontend run dev
 ```
 
-4. Rode as migrations:
+A aplicação web estará disponível em `http://localhost:5173`.
 
-```bash
-npm run db:migrate
+## Endereços locais
+
+- **Frontend:** [http://localhost:5173](http://localhost:5173)
+- **API:** [http://localhost:3001/api](http://localhost:3001/api)
+- **Saúde da API:** [http://localhost:3001/api/health](http://localhost:3001/api/health)
+- **Serviço de IA:** [http://localhost:5001/health](http://localhost:5001/health)
+
+## Contas de teste locais
+
+Após executar `db:seed`, as contas locais de desenvolvimento usam a senha `123456`:
+
+| Perfil | E-mail |
+| --- | --- |
+| Administrador | [admin@leisimples.com](mailto:admin@leisimples.com) |
+| Cidadão | [cidadao@leisimples.com](mailto:cidadao@leisimples.com) |
+| Advogado | [advogado@leisimples.com](mailto:advogado@leisimples.com) |
+
+> Essas credenciais são apenas para desenvolvimento local.
+
+## Rotas principais da API
+
+- `/api/auth` — cadastro, login, perfil e redefinição de senha.
+- `/api/casos` — criação e acompanhamento de casos.
+- `/api/ia` — análise inicial e consulta de análises.
+- `/api/advogados` — consulta de perfis e solicitações.
+- `/api/solicitacoes` — atendimentos, mensagens e andamento.
+- `/api/documentos` — consulta e revisão de documentos.
+- `/api/notificacoes` — consulta de notificações.
+- `/api/avaliacoes` — avaliações de atendimentos.
+- `/api/artigos` — consulta e administração de artigos.
+- `/api/admin` — usuários, verificação de advogados, métricas e moderação.
+
+## Comandos úteis
+
+**Executar os testes da API:**
+
+```powershell
+npm --prefix backend test
 ```
 
-5. Popule dados iniciais de desenvolvimento:
+**Verificar o código da API:**
 
-```bash
-npm run db:seed
+```powershell
+npm --prefix backend run lint
 ```
 
-6. Rode cada parte em um terminal:
+**Verificar o código do frontend:**
 
-```bash
-npm run dev:backend
-npm run dev:frontend
-
-7. Para o serviço de IA:
-
-```bash
-cd ia-service
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-flask --app app run --host 0.0.0.0 --port 5001
+```powershell
+npm --prefix frontend run lint
 ```
 
-## URLs locais
+**Gerar a versão de produção do frontend:**
 
-- Frontend: `http://localhost:5174`
-- Backend: `http://localhost:3001/api`
-- IA: `http://localhost:5001/health`
-- PostgreSQL: `localhost:5432`
-
-<<<<<<< HEAD
-=======
-
-## Modo apresentação
-
-Para preparar a demo do sabado:
-
-```bash
-npm run demo:up
-npm run demo:reset-db
-npm run demo:check
-npm run demo:web
+```powershell
+npm --prefix frontend run build
 ```
 
-O roteiro completo está em [`docs/ROTEIRO_DEMO_SABADO.md`](docs/ROTEIRO_DEMO_SABADO.md).
+**Parar os serviços:**
 
->>>>>>> 01a13f0 (Acrescentado Ngrok ao projeto)
-## Qualidade
-
-```bash
-npm run lint:backend
-npm run lint:frontend
-npm --prefix mobile run lint
-npm run test:backend
-npm run build:frontend
+```powershell
+docker compose down
 ```
 
-Para validar o microsserviço de IA:
+**Apagar também os dados locais do banco:**
 
-```bash
-ia-service\.venv\Scripts\python -m py_compile ia-service\app.py
+```powershell
+docker compose down -v
 ```
-## Contas de teste
 
-Todas usam a senha `123456`.
-
-- Admin: `admin@leisimples.com`
-- Cidadao: `cidadao@leisimples.com`
-- Advogado: `advogado@leisimples.com`
-
-## Rotas principais
-
-- `/api/auth`: cadastro, login, usuário logado, perfil e reset de senha.
-- `/api/casos`: criacao, listagem, detalhe, status, documentos e encerramento de casos.
-- `/api/ia`: análise de texto livre, contratos e consulta de análises salvas.
-- `/api/advogados`: listagem, perfil, solicitações e avaliações.
-- `/api/solicitações`: detalhe, linha do tempo, aceitar e recusar solicitações.
-- `/api/avaliacoes`: avaliação de advogado e listagem pública.
-- `/api/artigos`: artigos públicos e administração.
-- `/api/admin`: usuários, verificação de advogado, métricas e moderação.
+> Atenção: o comando `docker compose down -v` apaga os dados locais do PostgreSQL.

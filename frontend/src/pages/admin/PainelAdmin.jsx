@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileText, LayoutDashboard, LogOut, Scale, Trash2, Users } from 'lucide-react'
+import { ExternalLink, FileText, LayoutDashboard, LogOut, Scale, Trash2, Users } from 'lucide-react'
 import Topbar from '@/components/layout/Topbar'
 import { useAuth } from '@/context/AuthContext'
 import { adminService, artigosService } from '@/services/api'
@@ -22,14 +22,30 @@ const artigoInicial = {
   publicado: true,
 }
 
+const verificacoesOab = [
+  { id: 'nome_cna', texto: 'O nome completo ou nome social corresponde ao cadastro no CNA.' },
+  { id: 'inscricao_cna', texto: 'O número de inscrição e a seccional/UF correspondem ao CNA.' },
+  { id: 'situacao_regular', texto: 'O CNA identifica a categoria como advogado(a) e informa situação regular.' },
+  { id: 'confirmadv', texto: 'A confirmação de identidade no ConfirmADV foi concluída para este cadastro.' },
+]
+
 function StatusBadge({ status }) {
   const className = status === 'aprovado'
     ? 'badge-teal'
     : status === 'rejeitado'
       ? 'badge-danger'
       : 'badge-gold'
+  const label = status === 'demonstracao'
+    ? 'Não verificado'
+    : status === 'pendente'
+      ? 'Pendente'
+      : status === 'aprovado'
+        ? 'Aprovado'
+        : status === 'rejeitado'
+          ? 'Rejeitado'
+          : status || 'Pendente'
 
-  return <span className={className}>{status || 'pendente'}</span>
+  return <span className={className}>{label}</span>
 }
 
 export default function PainelAdmin() {
@@ -48,6 +64,9 @@ export default function PainelAdmin() {
   const [motivoModeracao, setMotivoModeracao] = useState('')
   const [removendoCaso, setRemovendoCaso] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [checagensOab, setChecagensOab] = useState({})
+  const [motivosRejeicao, setMotivosRejeicao] = useState({})
+  const [verificacaoOcupada, setVerificacaoOcupada] = useState(null)
 
   const carregar = async () => {
     setErro('')
@@ -78,6 +97,10 @@ export default function PainelAdmin() {
     () => usuarios.filter((usuario) => usuario.tipo === 'advogado' && usuario.status_verificacao === 'pendente'),
     [usuarios]
   )
+  const decisoesVerificacao = useMemo(
+    () => usuarios.filter((usuario) => usuario.tipo === 'advogado' && ['aprovado', 'rejeitado'].includes(usuario.status_verificacao)),
+    [usuarios]
+  )
 
   const totais = {
     usuarios: metricas?.usuarios || usuarios.length,
@@ -93,18 +116,35 @@ export default function PainelAdmin() {
 
   const verificar = async (id, status) => {
     setErro('')
+    const verificacoes = checagensOab[id] || Object.fromEntries(verificacoesOab.map(({ id: item }) => [item, false]))
+    const motivo = (motivosRejeicao[id] || '').trim()
+    if (status === 'aprovado' && verificacoesOab.some(({ id: item }) => verificacoes[item] !== true)) {
+      setErro('Marque os quatro itens conferidos nas fontes oficiais antes de aprovar.')
+      return
+    }
+    if (status === 'rejeitado' && motivo.length < 5) {
+      setErro('Informe o motivo da rejeição com pelo menos cinco caracteres.')
+      return
+    }
+    setVerificacaoOcupada(id)
     try {
-      await adminService.verificarAdvogado(id, status)
+      const { data } = await adminService.verificarAdvogado(id, status, motivo || null, verificacoes)
       setUsuarios((prev) =>
         prev.map((usuario) =>
           usuario.id === id
-            ? { ...usuario, status_verificacao: status, verificado: status === 'aprovado' }
+            ? { ...usuario, ...data.advogado, status_verificacao: status, verificado: status === 'aprovado' }
             : usuario
         )
       )
     } catch (err) {
       setErro(err.response?.data?.erro || 'Não foi possível verificar o advogado.')
+    } finally {
+      setVerificacaoOcupada(null)
     }
+  }
+
+  const atualizarChecagem = (advogadoId, itemId, marcada) => {
+    setChecagensOab((prev) => ({ ...prev, [advogadoId]: { ...prev[advogadoId], [itemId]: marcada } }))
   }
 
   const abrirModeracao = (caso) => {
@@ -181,6 +221,7 @@ export default function PainelAdmin() {
           <div className="flex flex-col items-center py-5 pb-6 border-b border-white/10 mb-5">
             <div className="text-sm font-semibold text-white text-center mb-0.5">Painel Admin</div>
             <div className="text-xs text-white/35 text-center">LeiSimples</div>
+            <div className="mt-1 text-[9px] leading-tight text-white/35 text-center">Tecnologia a favor dos seus direitos</div>
           </div>
 
           <nav className="flex-1">
@@ -255,29 +296,69 @@ export default function PainelAdmin() {
           )}
 
           {menuAtivo === 'advogados' && (
-            <section className="bg-white rounded-xl border border-cream-darker overflow-hidden">
-              <div className="flex items-center justify-between px-6 py-4 bg-navy">
-                <span className="text-sm font-semibold text-white">Advogados aguardando verificação</span>
-                <span className="badge-gold">{advogadosPendentes.length} pendentes</span>
-              </div>
-
-              {advogadosPendentes.length === 0 ? (
-                <div className="text-center py-10 text-sm text-gray-400">Nenhum advogado aguardando verificação.</div>
-              ) : (
-                advogadosPendentes.map((advogado) => (
-                  <div key={advogado.id} className="flex items-center gap-4 px-6 py-4 border-b border-cream-dark last:border-0">
-                    <div className="flex-1">
-                      <div className="text-sm font-semibold text-navy mb-0.5">{advogado.nome}</div>
-                      <div className="text-xs text-gray-400">OAB/{advogado.estado_oab} {advogado.numero_oab}</div>
+            <div className="space-y-6">
+              <section className="overflow-hidden rounded-xl border border-cream-darker bg-white">
+                <div className="flex items-center justify-between gap-3 bg-navy px-6 py-4">
+                  <span className="text-sm font-semibold text-white">Conferência de inscrição e titularidade</span>
+                  <span className="badge-gold">{advogadosPendentes.length} pendentes</span>
+                </div>
+                <div className="border-b border-cream-dark px-6 py-4 text-sm text-gray-500">
+                  Confira cada informação nas fontes oficiais. A consulta é manual; abrir os sites não marca os itens nem aprova o perfil automaticamente.
+                </div>
+                {advogadosPendentes.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-gray-400">Nenhum advogado aguardando verificação.</div>
+                ) : advogadosPendentes.map((advogado) => {
+                  const verificacoes = checagensOab[advogado.id] || {}
+                  const todosConferidos = verificacoesOab.every(({ id }) => verificacoes[id] === true)
+                  return (
+                    <details key={advogado.id} className="border-b border-cream-dark last:border-0">
+                      <summary className="cursor-pointer px-6 py-4 text-sm font-semibold text-navy hover:bg-cream/50">
+                        {advogado.nome} · OAB/{advogado.estado_oab || '—'} {advogado.numero_oab || '—'} · pendente
+                      </summary>
+                      <div className="space-y-4 border-t border-cream-dark bg-cream/30 px-6 py-5">
+                        <p className="text-sm text-gray-500">E-mail do cadastro: <strong className="font-medium text-navy">{advogado.email}</strong></p>
+                        <p className="text-sm text-gray-500">Pesquise os dados no CNA. No ConfirmADV, use a inscrição, a UF e o e-mail do cadastro e aguarde o resultado oficial do profissional.</p>
+                        <div className="flex flex-wrap gap-2">
+                          <a href="https://cna.oab.org.br/" target="_blank" rel="noreferrer" className="btn-outline inline-flex items-center gap-2 px-4 py-2 text-xs">1. Consultar no CNA <ExternalLink size={14} /></a>
+                          <a href="https://confirmadv.oab.org.br/" target="_blank" rel="noreferrer" className="btn-outline inline-flex items-center gap-2 px-4 py-2 text-xs">2. Confirmar titular no ConfirmADV <ExternalLink size={14} /></a>
+                        </div>
+                        <p className="text-xs leading-relaxed text-gray-400">O ConfirmADV solicita confirmação ao e-mail profissional cadastrado na OAB. O advogado tem até cinco minutos para responder. A abertura do site ou uma captura de tela, sozinha, não comprova a confirmação.</p>
+                        <fieldset className="space-y-3">
+                          <legend className="mb-2 text-sm font-semibold text-navy">Marque apenas o que você conferiu nas fontes oficiais</legend>
+                          {verificacoesOab.map((item) => (
+                            <label key={item.id} className="flex cursor-pointer items-start gap-3 text-sm text-gray-600">
+                              <input type="checkbox" checked={Boolean(verificacoes[item.id])} onChange={(event) => atualizarChecagem(advogado.id, item.id, event.target.checked)} className="mt-0.5 accent-teal" />
+                              <span>{item.texto}</span>
+                            </label>
+                          ))}
+                        </fieldset>
+                        <label className="block text-sm font-medium text-navy" htmlFor={`motivo-${advogado.id}`}>Observação ou motivo da rejeição</label>
+                        <textarea id={`motivo-${advogado.id}`} value={motivosRejeicao[advogado.id] || ''} onChange={(event) => setMotivosRejeicao((prev) => ({ ...prev, [advogado.id]: event.target.value }))} maxLength={1000} placeholder="Registre divergências para orientar a correção. Não inclua CPF, documentos ou links de confirmação." className="input min-h-[90px] w-full" />
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" disabled={!todosConferidos || verificacaoOcupada === advogado.id} onClick={() => verificar(advogado.id, 'aprovado')} className="btn-teal px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50">{verificacaoOcupada === advogado.id ? 'Salvando...' : 'Aprovar após conferência'}</button>
+                          <button type="button" disabled={(motivosRejeicao[advogado.id] || '').trim().length < 5 || verificacaoOcupada === advogado.id} onClick={() => verificar(advogado.id, 'rejeitado')} className="btn-outline px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50">Rejeitar com motivo</button>
+                        </div>
+                        <p className="text-xs text-gray-400">A aprovação só fica disponível depois das quatro confirmações. Você pode fechar esta ficha e manter o cadastro pendente.</p>
+                      </div>
+                    </details>
+                  )
+                })}
+              </section>
+              <section className="overflow-hidden rounded-xl border border-cream-darker bg-white">
+                <div className="bg-navy px-6 py-4 text-sm font-semibold text-white">Decisões anteriores</div>
+                {decisoesVerificacao.length === 0 ? <div className="px-6 py-5 text-sm text-gray-400">Nenhuma decisão registrada.</div> : decisoesVerificacao.map((advogado) => (
+                  <details key={advogado.id} className="border-b border-cream-dark last:border-0">
+                    <summary className="cursor-pointer px-6 py-4 text-sm font-semibold text-navy">{advogado.nome} · OAB/{advogado.estado_oab || '—'} {advogado.numero_oab || '—'} · {advogado.status_verificacao}</summary>
+                    <div className="space-y-2 px-6 pb-4 text-xs text-gray-500">
+                      <p>{advogado.email}</p>
+                      <p>Conferido em: {advogado.verificado_em ? new Date(advogado.verificado_em).toLocaleString('pt-BR') : 'data não registrada'}</p>
+                      {advogado.motivo_verificacao && <p>Observação: {advogado.motivo_verificacao}</p>}
+                      {advogado.verificacoes_oab && <ul className="list-inside list-disc">{verificacoesOab.map(({ id, texto }) => <li key={id}>{advogado.verificacoes_oab[id] ? 'Conferido' : 'Não marcado'} · {texto}</li>)}</ul>}
                     </div>
-                    <div className="flex gap-2">
-                      <button onClick={() => verificar(advogado.id, 'aprovado')} className="btn-teal text-xs px-4 py-2">Aprovar</button>
-                      <button onClick={() => verificar(advogado.id, 'rejeitado')} className="btn-outline text-xs px-4 py-2">Rejeitar</button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </section>
+                  </details>
+                ))}
+              </section>
+            </div>
           )}
 
           {menuAtivo === 'artigos' && (
@@ -398,6 +479,7 @@ export default function PainelAdmin() {
                       <th className="text-left px-6 py-3">Nome</th>
                       <th className="text-left px-6 py-3">Email</th>
                       <th className="text-left px-6 py-3">Tipo</th>
+                      <th className="text-left px-6 py-3">Perfil profissional</th>
                       <th className="text-left px-6 py-3">Status</th>
                     </tr>
                   </thead>
@@ -407,6 +489,17 @@ export default function PainelAdmin() {
                         <td className="px-6 py-3 text-navy font-medium">{usuario.nome}</td>
                         <td className="px-6 py-3 text-gray-500">{usuario.email}</td>
                         <td className="px-6 py-3 text-gray-500">{usuario.tipo}</td>
+                        <td className="px-6 py-3 text-gray-500">
+                          {usuario.tipo === 'advogado' ? (
+                            <div>
+                              <div>OAB/{usuario.estado_oab || '—'} {usuario.numero_oab || '—'}</div>
+                              <div className="mt-1 text-xs text-gray-400">
+                                {(usuario.areas_atuacao || []).join(', ') || 'Áreas não informadas'}
+                              </div>
+                              {usuario.bio && <div className="mt-1 max-w-sm text-xs text-gray-400">{usuario.bio}</div>}
+                            </div>
+                          ) : '—'}
+                        </td>
                         <td className="px-6 py-3">
                           {usuario.tipo === 'advogado' ? <StatusBadge status={usuario.status_verificacao} /> : <span className="badge-gray">ativo</span>}
                         </td>

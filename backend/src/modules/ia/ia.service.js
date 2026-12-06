@@ -192,7 +192,10 @@ async function ensureCaseAnalysis({ casoId, cidadaoId, descricao, rendaAproximad
 async function analisar(cidadaoId, payload) {
   const existingCase = await ensureOwnedCase(payload.caso_id, cidadaoId)
   const aiResponse = await callAiService('/analyze', payload)
-  const analysis = aiResponse || fallbackAnalysis(payload.descricao, payload.renda_aproximada, 'problema')
+  const baseAnalysis = aiResponse || fallbackAnalysis(payload.descricao, payload.renda_aproximada, 'problema')
+  const analysis = payload.area_direito
+    ? { ...baseAnalysis, area_direito: payload.area_direito, area_descricao: formatArea(payload.area_direito) }
+    : baseAnalysis
 
   const result = await transaction(async (client) => {
     let caso = existingCase

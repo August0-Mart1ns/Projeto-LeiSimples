@@ -23,8 +23,7 @@ function parseCorsOrigin() {
   return env.corsOrigin.split(',').map((origin) => origin.trim())
 }
 
-function createApp() {
-  const app = express()
+function createApp(app = express()) {
 
   app.set('trust proxy', 1)
   app.use(helmet())

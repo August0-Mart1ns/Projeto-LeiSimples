@@ -58,7 +58,20 @@ export default function PainelAdvogado() {
   }, [])
   useEffect(() => {
     const aceitos = solicitacoes.filter((s) => s.status === 'aceita')
-    void atualizarDocs(aceitos)
+    if (!aceitos.length) { setDocsPorCaso({}); return }
+    const atualizar = () => { void atualizarDocs(aceitos) }
+    const atualizarAoVoltar = () => {
+      if (document.visibilityState === 'visible') atualizar()
+    }
+    atualizar()
+    const intervalo = window.setInterval(atualizar, 15000)
+    window.addEventListener('focus', atualizar)
+    document.addEventListener('visibilitychange', atualizarAoVoltar)
+    return () => {
+      window.clearInterval(intervalo)
+      window.removeEventListener('focus', atualizar)
+      document.removeEventListener('visibilitychange', atualizarAoVoltar)
+    }
   }, [solicitacoes, atualizarDocs])
   useEffect(() => {
     if (modal?.tipo !== 'caso' || !modal.id) return
@@ -126,7 +139,7 @@ export default function PainelAdvogado() {
             {menuAtivo === 'geral' && <VisaoGeral secao={secao} solicitacoes={solicitacoes} casos={casosAceitos} loading={loading} edicoes={docsPorCaso} onMenu={selecionarMenu} onAbrirCaso={abrirCaso} />}
             {menuAtivo === 'solicitacoes' && <Solicitacoes secao={secao} solicitacoes={solicitacoes} loading={loading} onMarcarAnalise={marcarEmAnalise} onAcao={alterarStatus} acaoEmAndamento={acaoEmAndamento} onAbrirCaso={abrirCaso} />}
             {menuAtivo === 'casos' && <MeusCasos secao={secao} casos={casosAceitos} onAbrirCaso={abrirCaso} onDocumentos={abrirDocumentos} onMensagens={abrirMensagens} onMenu={selecionarMenu} />}
-            {menuAtivo === 'documentos' && <Documentos secao={secao} casos={casosAceitos} edicoes={docsPorCaso} onAbrirDocumentos={abrirDocumentos} />}
+            {menuAtivo === 'documentos' && <Documentos secao={secao} casos={casosAceitos} edicoes={docsPorCaso} onAbrirDocumentos={abrirDocumentos} onAtualizar={() => atualizarDocs(casosAceitos)} />}
             {menuAtivo === 'chats' && <Mensagens secao={secao} casos={casosAceitos} casoChatAtivo={casoChatAtivo} onAbrirCaso={abrirCaso} />}
             {menuAtivo === 'perfil' && <MeuPerfil secao={secao} />}
           </div>

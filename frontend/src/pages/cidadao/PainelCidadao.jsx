@@ -20,6 +20,31 @@ const statusConfig = {
 
 const tamanhoMaximoDocumento = 5 * 1024 * 1024
 const tiposDocumentosAceitos = '.pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx'
+const rotulosAreas = {
+  bancario: 'Direito bancário',
+  consumidor: 'Direito do consumidor',
+  trabalhista: 'Direito trabalhista',
+  inquilino: 'Locação e direito imobiliário',
+  familia: 'Direito de família',
+  idoso: 'Direitos da pessoa idosa',
+}
+
+function rotuloCasoDocumento(caso) {
+  const area = rotulosAreas[caso.area_direito] || caso.area_direito
+  const titulo = String(caso.titulo || '').trim()
+  const tituloGenerico = /^(atendimento guiado|caso|novo problema)$/i.test(titulo)
+  const assunto = !tituloGenerico && titulo
+    ? titulo
+    : String(caso.descricao_problema || caso.descricao || '').trim()
+  const resumo = assunto || 'Solicitação de orientação'
+  const identificacao = area ? `${area} · ${resumo}` : resumo
+  const data = caso.criado_em
+    ? new Date(caso.criado_em).toLocaleDateString('pt-BR')
+    : null
+  const texto = identificacao.length > 72 ? `${identificacao.slice(0, 69)}…` : identificacao
+
+  return data ? `${texto} · ${data}` : texto
+}
 
 function arquivoParaBase64(arquivo) {
   return new Promise((resolve, reject) => {
@@ -262,6 +287,10 @@ export default function PainelCidadao() {
   const abertos = casos.filter((caso) => ['aberto', 'em_analise', 'aguardando_advogado'].includes(caso.status)).length
   const andamento = casos.filter((caso) => caso.status === 'em_atendimento').length
   const resolvidos = casos.filter((caso) => caso.status === 'resolvido').length
+  const areaProblema = casos[0]?.area_direito
+  const artigosRelevantes = areaProblema
+    ? artigos.filter((artigo) => artigo.area === areaProblema)
+    : artigos
 
   return (
     <div className="min-h-screen bg-cream">
@@ -272,9 +301,8 @@ export default function PainelCidadao() {
           <div className="min-w-0">
             <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-tight">
               <span className="font-fraunces text-[27px] font-normal text-navy sm:text-[30px]">
-                {usuario?.nome?.trim() || 'Olá'},
+                Olá, {usuario?.nome?.trim() || 'cidadão'}
               </span>
-              <span className="text-base font-medium text-gray-500 sm:text-lg">bem-vindo de volta!</span>
             </h1>
             <p className="mt-2 text-sm text-gray-400">
               Acompanhe seus casos, documentos e atendimentos em um só lugar.
@@ -396,24 +424,35 @@ export default function PainelCidadao() {
                 <>
                   <div className="flex items-center gap-2 mb-4 text-xs text-gray-400">
                     <Paperclip size={16} className="text-teal" />
-                    Selecione um caso para consultar ou anexar arquivos.
+                    Organize os arquivos por assunto e vincule cada envio ao caso correspondente.
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <select className="input" value={documentoCasoId} onChange={(event) => setDocumentoCasoId(event.target.value)}>
-                      {casos.map((caso) => (
-                        <option key={caso.id} value={caso.id}>
-                          {(caso.titulo || caso.area_direito || caso.descricao_problema || 'Caso').slice(0, 70)}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      key={arquivoInputKey}
-                      className="input"
-                      type="file"
-                      accept={tiposDocumentosAceitos}
-                      onChange={(event) => setArquivoDocumento(event.target.files?.[0] || null)}
-                    />
+                    <label className="block min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-navy">Caso e área do problema</span>
+                      <select
+                        id="documento-caso"
+                        className="input w-full min-w-0"
+                        value={documentoCasoId}
+                        onChange={(event) => setDocumentoCasoId(event.target.value)}
+                      >
+                        {casos.map((caso) => (
+                          <option key={caso.id} value={caso.id}>
+                            {rotuloCasoDocumento(caso)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block min-w-0">
+                      <span className="mb-1.5 block text-xs font-semibold text-navy">Documento para anexar</span>
+                      <input
+                        key={arquivoInputKey}
+                        className="input w-full min-w-0"
+                        type="file"
+                        accept={tiposDocumentosAceitos}
+                        onChange={(event) => setArquivoDocumento(event.target.files?.[0] || null)}
+                      />
+                    </label>
                   </div>
 
                   <textarea
@@ -579,8 +618,8 @@ export default function PainelCidadao() {
 
           <aside>
             <div className="card">
-              <div className="section-label">Artigos</div>
-              {artigos.slice(0, 4).map((artigo) => (
+              <div className="section-label">{areaProblema ? `Conteúdos sobre ${areaProblema}` : 'Conteúdos úteis'}</div>
+              {(artigosRelevantes.length ? artigosRelevantes : artigos).slice(0, 4).map((artigo) => (
                 <div key={artigo.id} className="py-2.5 border-b border-cream-dark last:border-0">
                   <span className="badge-teal mr-2">{artigo.area || 'Guia'}</span>
                   <span className="text-xs text-gray-500">{artigo.titulo}</span>

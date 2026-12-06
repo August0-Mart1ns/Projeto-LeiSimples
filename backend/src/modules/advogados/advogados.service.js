@@ -38,7 +38,7 @@ async function list(filters = {}) {
      INNER JOIN usuarios u ON u.id = a.id
      LEFT JOIN (SELECT advogado_id,AVG(nota) AS media,COUNT(*) AS total FROM avaliacoes GROUP BY advogado_id) av ON av.advogado_id=u.id
      LEFT JOIN (SELECT advogado_id,COUNT(*) AS total FROM solicitacoes_atendimento WHERE status='aceita' GROUP BY advogado_id) s ON s.advogado_id=u.id
-     WHERE a.verificado = TRUE
+     WHERE (a.verificado = TRUE OR a.status_verificacao = 'demonstracao')
        AND ($1::text IS NULL OR $1 = ANY(a.areas_atuacao))
        AND ($2::text IS NULL OR a.cidade ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR a.uf = UPPER($3))
@@ -62,7 +62,7 @@ async function getPublicProfile(id) {
      INNER JOIN usuarios u ON u.id = a.id
      LEFT JOIN (SELECT advogado_id,AVG(nota) AS media,COUNT(*) AS total FROM avaliacoes GROUP BY advogado_id) av ON av.advogado_id=u.id
      LEFT JOIN (SELECT advogado_id,COUNT(*) AS total FROM solicitacoes_atendimento WHERE status='aceita' GROUP BY advogado_id) s ON s.advogado_id=u.id
-     WHERE u.id = $1 AND a.verificado = TRUE
+     WHERE u.id = $1 AND (a.verificado = TRUE OR a.status_verificacao = 'demonstracao')
      GROUP BY u.id, a.id`,
     [id]
   )

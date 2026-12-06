@@ -13,6 +13,7 @@ import ArtigoDetalhe from '@/pages/ArtigoDetalhe'
 import Parceiros from '@/pages/Parceiros'
 import PainelCidadao from '@/pages/cidadao/PainelCidadao'
 import Analise from '@/pages/cidadao/Analise'
+import ConversaGuiada from '@/pages/cidadao/ConversaGuiada'
 import Resultado from '@/pages/cidadao/Resultado'
 import Advogados from '@/pages/cidadao/Advogados'
 import Confirmacao from '@/pages/cidadao/Confirmacao'
@@ -39,6 +40,7 @@ export default function App() {
         <Route element={<PrivateRoute tipo="cidadao" />}>
           <Route path="/painel" element={<PainelCidadao />} />
           <Route path="/analisar" element={<Analise />} />
+          <Route path="/conversa-guiada" element={<ConversaGuiada />} />
           <Route path="/resultado" element={<Resultado />} />
           <Route path="/advogados" element={<Advogados />} />
           <Route path="/confirmacao" element={<Confirmacao />} />

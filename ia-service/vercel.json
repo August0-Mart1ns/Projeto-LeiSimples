@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "python train_model.py",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{.venv/**,.env*,__pycache__/**,tests/**,evals/**,review/**,data/**,avaliar.py,revisao.py,train_model.py}"
+    }
+  }
+}

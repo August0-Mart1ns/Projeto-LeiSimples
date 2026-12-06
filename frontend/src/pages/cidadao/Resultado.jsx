@@ -1,159 +1,109 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { AlertCircle, FileText, MapPinned, CheckCircle2, HelpCircle } from 'lucide-react'
 import { casosService, iaService } from '@/services/api'
 import Topbar from '@/components/layout/Topbar'
+
+function Items({ title, items = [], icon: Icon }) {
+  if (!items.length) return null
+  return (
+    <div className="card mb-5">
+      <h2 className="mb-4 text-base font-semibold text-navy">{title}</h2>
+      <ul className="space-y-3">
+        {items.map((text, i) => (
+          <li key={`${i}-${text}`} className="flex items-start gap-3 text-sm leading-relaxed text-gray-600">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-pale text-teal"><Icon size={15} /></span>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export default function Resultado() {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const [params] = useSearchParams()
+  const casoId = params.get('caso') || state?.caso?.id
   const [analise, setAnalise] = useState(state?.analise || null)
   const [caso, setCaso] = useState(state?.caso || null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!state?.analise && Boolean(casoId))
+  const [erro, setErro] = useState('')
 
   useEffect(() => {
-    async function carregarAnalise() {
-      const casoId = caso?.id || localStorage.getItem('ls_ultimo_caso_id')
-      if (analise || !casoId) return
+    if (casoId) localStorage.setItem('ls_ultimo_caso_id', casoId)
+  }, [casoId])
 
-      setLoading(true)
-      try {
-        const [analiseResponse, casoResponse] = await Promise.allSettled([
-          iaService.buscarAnalise(casoId),
-          casosService.buscar(casoId),
-        ])
-
-        if (analiseResponse.status === 'fulfilled') {
-          setAnalise(analiseResponse.value.data.analise)
-        }
-        if (casoResponse.status === 'fulfilled') {
-          setCaso(casoResponse.value.data.caso)
-        }
-      } catch {
-        setAnalise(null)
-      } finally {
-        setLoading(false)
+  useEffect(() => {
+    if (!casoId || (analise && caso)) return
+    let active = true
+    Promise.allSettled([
+      !analise ? iaService.buscarAnalise(casoId) : Promise.resolve(null),
+      !caso ? casosService.buscar(casoId) : Promise.resolve(null),
+    ]).then(([analysisResult, caseResult]) => {
+      if (!active) return
+      if (analysisResult.status === 'fulfilled' && analysisResult.value) setAnalise(analysisResult.value.data.analise)
+      if (caseResult.status === 'fulfilled' && caseResult.value) setCaso(caseResult.value.data.caso)
+      if (analysisResult.status === 'rejected' || caseResult.status === 'rejected') {
+        setErro('Não foi possível recuperar todos os dados da triagem.')
       }
-    }
-    carregarAnalise()
-  }, [analise, caso?.id])
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [casoId, analise, caso])
 
   if (loading && !analise) {
+    return <div className="min-h-screen bg-cream"><Topbar tipo="cidadao" /><main className="px-8 py-12 text-sm text-gray-500">Carregando sua triagem...</main></div>
+  }
+  if (!analise) {
     return (
-      <div className="min-h-screen bg-cream">
-        <Topbar tipo="cidadao" />
-        <div className="px-8 lg:px-[60px] py-12">
-          <div className="card text-center">
-            <h1 className="font-fraunces text-[26px] text-navy mb-2">Carregando análise</h1>
-            <p className="text-sm text-gray-400">Recuperando o último resultado salvo.</p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-cream"><Topbar tipo="cidadao" />
+        <main className="px-8 py-12 lg:px-[60px]"><div className="card">
+          <h1 className="font-fraunces text-[26px] text-navy">Triagem não encontrada</h1>
+          {erro && <p role="alert" className="mt-2 text-sm text-red-600">{erro}</p>}
+          <button onClick={() => navigate('/analisar')} className="btn-primary mt-5">Fazer triagem</button>
+        </div></main>
       </div>
     )
   }
 
-  if (!analise && !caso) {
-    return (
-      <div className="min-h-screen bg-cream">
-        <Topbar tipo="cidadao" />
-        <div className="px-8 lg:px-[60px] py-12">
-          <div className="card text-center">
-            <h1 className="font-fraunces text-[26px] text-navy mb-2">Nenhuma análise encontrada</h1>
-            <button onClick={() => navigate('/analisar')} className="btn-primary mt-4">
-              Analisar problema
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  const score = Number(analise?.score_abusividade || 0)
-  const scoreColor = score > 66 ? '#C0392B' : score > 33 ? '#C8962A' : '#1A8A72'
+  const status = analise.status_triagem || (analise.area_direito ? 'classificada' : 'esclarecimento')
+  const classificada = status === 'classificada' && Boolean(analise.area_direito)
+  const indisponivel = status === 'indisponivel'
+  const title = classificada ? 'Área sugerida para orientação' : 'Especialidade ainda não definida'
 
   return (
     <div className="min-h-screen bg-cream">
       <Topbar tipo="cidadao" />
-
-      <section className="px-8 lg:px-[60px] py-9 flex items-center justify-between bg-navy">
-        <div>
-          <h1 className="font-fraunces text-[26px] font-normal text-white mb-1">Análise concluída</h1>
-          <p className="text-sm text-white/45">Veja seus direitos e os próximos passos recomendados</p>
-        </div>
-        <span className="bg-teal-light/15 border border-teal-light/30 text-teal-light text-sm font-medium px-5 py-2.5 rounded-full">
-          IA LeiSimples
-        </span>
+      <section className="bg-navy px-6 py-9 lg:px-[60px]">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-teal-light">LeiSimples · triagem informativa</p>
+        <h1 className="mb-1 font-fraunces text-[28px] font-normal text-white">{indisponivel ? 'Triagem indisponível' : classificada ? 'Triagem inicial concluída' : 'Precisamos de mais informações'}</h1>
+        <p className="text-sm text-white/60">A sugestão de área profissional não é uma avaliação jurídica conclusiva.</p>
       </section>
-
-      <main className="px-8 lg:px-[60px] py-8 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
-        <section>
+      <main className="grid grid-cols-1 gap-6 px-6 py-8 lg:grid-cols-[1fr_340px] lg:px-[60px]">
+        <div>
           <div className="card mb-5">
-            {caso?.descricao && (
-              <div className="bg-cream-dark border-l-4 border-teal rounded-xl px-4 py-3 mb-6">
-                <div className="text-xs font-semibold text-teal uppercase tracking-wider mb-1">Problema descrito</div>
-                <div className="text-sm text-gray-500 italic leading-relaxed">{caso.descricao}</div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-4 bg-teal-pale rounded-xl p-4 mb-6">
-              <div>
-                <div className="text-xs text-gray-400 mb-1">Área jurídica identificada</div>
-                <div className="text-[15px] font-semibold text-teal">
-                  {analise?.area_descricao || analise?.area_direito || caso?.area_direito || 'Em avaliação'}
-                </div>
+            <div className="mb-5 rounded-xl border border-teal/20 bg-teal-pale/60 p-4">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-teal">{title}</p>
+              <div className="flex items-center gap-2 text-lg font-semibold text-navy">
+                {classificada ? <MapPinned size={19} className="text-teal" /> : <AlertCircle size={19} className="text-gold" />}
+                <span>{classificada ? (analise.area_descricao || analise.area_direito) : 'A confirmar com mais contexto'}</span>
               </div>
             </div>
-
-            {analise && (
-              <>
-                <div className="mb-6">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-semibold text-gray-500">Navel de irregularidade</span>
-                    <span className="text-lg font-semibold" style={{ color: scoreColor }}>{score} / 100</span>
-                  </div>
-                  <div className="h-2 bg-cream-darker rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${score}%`, background: scoreColor }} />
-                  </div>
-                </div>
-
-                <div className="section-label">Seus direitos nessa situação</div>
-                <ul className="mb-6">
-                  {(analise.direitos || []).map((direito) => (
-                    <li key={direito} className="py-3 border-b border-cream-dark last:border-0 text-sm text-gray-500">
-                      {direito}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            {caso?.descricao && <div className="mb-5"><h2 className="mb-2 text-sm font-semibold text-navy">Seu relato</h2><p className="rounded-lg bg-cream p-3 text-sm leading-relaxed text-gray-500">{caso.descricao}</p></div>}
           </div>
-
-          <div className="card">
-            <div className="section-label">Próximos passos</div>
-            {(analise?.proximos_passos || []).map((passo, index) => (
-              <div key={passo} className="flex gap-3 mb-4 last:mb-0 text-sm text-gray-500">
-                <span className="w-6 h-6 rounded-full bg-navy text-white flex items-center justify-center text-xs">
-                  {index + 1}
-                </span>
-                {passo}
-              </div>
-            ))}
-          </div>
-        </section>
-
+          <Items title="Pontos que merecem conferência" icon={CheckCircle2} items={analise.direitos || []} />
+          <Items title="Informações que ajudariam" icon={HelpCircle} items={analise.perguntas_complementares || []} />
+          <Items title="Documentos que podem ser úteis" icon={FileText} items={analise.documentos_necessarios || []} />
+          <Items title="Próximos passos sugeridos" icon={CheckCircle2} items={analise.proximos_passos || []} />
+        </div>
         <aside className="card h-fit">
-          <h2 className="font-fraunces text-[18px] font-normal text-navy mb-2">O que fazer agora</h2>
-          <p className="text-xs text-gray-400 leading-relaxed mb-5">
-            {analise?.mensagem_acolhimento || 'Organize seus documentos e procure atendimento especializado.'}
-          </p>
-          <button onClick={() => navigate('/advogados')} className="btn-primary w-full mb-3 text-sm">
-            Ver advogados
-          </button>
-          <button onClick={() => navigate('/painel')} className="btn-navy w-full mb-3 text-sm">
-            Ver meus casos
-          </button>
-          <button onClick={() => navigate('/analisar')} className="btn-outline w-full text-sm">
-            Analisar outro problema
-          </button>
+          <h2 className="mb-2 font-fraunces text-xl text-navy">O que fazer agora?</h2>
+          <p className="mb-4 text-sm leading-relaxed text-gray-500">{analise.mensagem_acolhimento || 'O atendimento profissional poderá confirmar a especialidade adequada.'}</p>
+          <p className="mb-5 rounded-lg bg-cream p-3 text-xs leading-relaxed text-gray-500">Resultado preliminar de um classificador treinado com exemplos demonstrativos. Não indica probabilidade de êxito, irregularidade ou direito garantido.</p>
+          {classificada && <button type="button" onClick={() => navigate('/advogados', { state: { casoId } })} className="btn-primary mb-3 w-full text-sm">Buscar profissionais</button>}
+          <button type="button" onClick={() => navigate('/painel')} className="btn-navy mb-3 w-full text-sm">Ver meus casos</button>
+          <button type="button" onClick={() => navigate('/analisar')} className="btn-outline w-full text-sm">Fazer nova triagem</button>
         </aside>
       </main>
     </div>

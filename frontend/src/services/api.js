@@ -62,8 +62,8 @@ export const casosService = {
 }
 
 export const iaService = {
-  analisar: (descricao, renda_aproximada, caso_id) =>
-    api.post('/ia/analisar', { descricao, renda_aproximada, caso_id }),
+  analisar: (descricao, renda_aproximada, caso_id, area_direito) =>
+    api.post('/ia/analisar', { descricao, renda_aproximada, caso_id, area_direito }),
   analisarContrato: (descricao, caso_id) =>
     api.post('/ia/analisar-contrato', { descricao, caso_id }),
   buscarAnalise: (caso_id) =>
@@ -124,8 +124,8 @@ export const adminService = {
     api.get('/admin/usuarios'),
   casos: () =>
     api.get('/admin/casos'),
-  verificarAdvogado: (id, status, motivo) =>
-    api.patch(`/admin/advogados/${id}/verificar`, { status, motivo }),
+  verificarAdvogado: (id, status, motivo, verificacoes) =>
+    api.patch(`/admin/advogados/${id}/verificar`, { status, motivo, verificacoes }),
   metricas: () =>
     api.get('/admin/metricas'),
   removerCaso: (id, motivo) =>

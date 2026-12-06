@@ -12,6 +12,7 @@ const passos = [
 export default function Confirmacao() {
   const navigate = useNavigate()
   const { state } = useLocation()
+  const perfilDemonstracao = state?.advogado?.origem === 'demonstracao'
   const advogado = state?.advogado || {
     nome: 'Advogado parceiro',
     areas_atuacao: ['consumidor'],
@@ -43,9 +44,13 @@ export default function Confirmacao() {
                 <div className="text-xs text-teal font-medium mb-0.5">
                   {Array.isArray(advogado.areas_atuacao) ? advogado.areas_atuacao.join(' · ') : advogado.areas_atuacao}
                 </div>
-                <div className="text-xs text-gray-400">OAB/{advogado.estado_oab} {advogado.numero_oab}</div>
+                {state?.modoApresentacao || perfilDemonstracao ? (
+                  <div className="text-xs text-gray-400">{advogado.cidade || 'Pelotas'} · {advogado.uf || 'RS'}</div>
+                ) : (
+                  <div className="text-xs text-gray-400">OAB/{advogado.estado_oab} {advogado.numero_oab}</div>
+                )}
               </div>
-              <span className="badge-teal">Verificado</span>
+              {!state?.modoApresentacao && !perfilDemonstracao && <span className="badge-teal">Verificado</span>}
             </div>
 
             <div className="text-left mb-8">
